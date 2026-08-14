@@ -3,8 +3,11 @@ import {
   Play, CheckCircle2, XCircle, RefreshCw, Sparkles, Bot, Code2, 
   Terminal, Zap, Check, AlertCircle, Copy, FileCode, Clock, Award, ShieldCheck
 } from 'lucide-react';
+import Editor from '@monaco-editor/react';
+import { useAuth } from '../context/AuthContext';
 
 export default function CodeEditorSandbox() {
+  const { token } = useAuth();
   const [selectedLanguage, setSelectedLanguage] = useState('javascript');
   const [selectedChallengeId, setSelectedChallengeId] = useState('two_sum');
   
@@ -159,39 +162,37 @@ print(is_valid("()[]{}"))
   };
 
   // Live JS execution simulator
-  const runCode = () => {
+  // Live JS execution via Backend
+  const runCode = async () => {
     setIsExecuting(true);
     setConsoleLogs([]);
     setTestResults(null);
 
-    setTimeout(() => {
-      const logs = [];
-      const originalLog = console.log;
+    try {
+      const res = await fetch('/api/code/execute', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          language: selectedLanguage,
+          sourceCode: code
+        })
+      });
 
-      try {
-        console.log = (...args) => {
-          logs.push(args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' '));
-        };
-
-        if (selectedLanguage === 'javascript') {
-          // Safe eval execution
-          const evalFn = new Function(code);
-          evalFn();
-        } else {
-          // Python execution mock log
-          logs.push('Python 3.11 Runtime Output:');
-          if (selectedChallengeId === 'reverse_string') logs.push('aloh');
-          if (selectedChallengeId === 'two_sum') logs.push('[0, 1]');
-          if (selectedChallengeId === 'valid_parentheses') logs.push('true');
-        }
-      } catch (err) {
-        logs.push(`Error de Sintaxis / Ejecución: ${err.message}`);
-      } finally {
-        console.log = originalLog;
-        setIsExecuting(false);
-        setConsoleLogs(logs.length > 0 ? logs : ['✓ Código ejecutado sin salidas de consola.']);
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setConsoleLogs(data.output.split('\\n').filter(l => l.trim() !== ''));
+      } else {
+        setConsoleLogs([`Error: ${data.output || data.error}`]);
       }
-    }, 600);
+    } catch (err) {
+      console.error(err);
+      setConsoleLogs(['Error de red al conectar con el servidor.']);
+    } finally {
+      setIsExecuting(false);
+    }
   };
 
   // Run Test Cases
@@ -393,19 +394,24 @@ function ${selectedChallengeId === 'two_sum' ? 'twoSum' : selectedChallengeId ==
               </div>
             </div>
 
-            {/* Code Input Area with Line Numbers */}
-            <div className="flex min-h-[300px] max-h-[400px] bg-[#070b14] overflow-auto text-xs sm:text-sm font-mono leading-relaxed">
-              {/* Line Numbers */}
-              <div className="p-4 text-slate-600 bg-slate-950 select-none text-right border-r border-slate-800/80 min-w-[40px]">
-                {lineNumbers.map(n => <div key={n}>{n}</div>)}
-              </div>
-
-              {/* Textarea Code */}
-              <textarea
+            {/* Code Input Area with Monaco Editor */}
+            <div className="flex min-h-[300px] h-[400px] bg-[#070b14] overflow-hidden text-xs sm:text-sm font-mono leading-relaxed relative">
+              <Editor
+                height="100%"
+                defaultLanguage="javascript"
+                language={selectedLanguage === 'javascript' ? 'javascript' : 'python'}
+                theme="vs-dark"
                 value={code}
-                onChange={(e) => setCode(e.target.value)}
-                spellCheck={false}
-                className="flex-1 p-4 bg-transparent text-cyan-300 placeholder-slate-600 focus:outline-none resize-none font-mono leading-relaxed"
+                onChange={(val) => setCode(val)}
+                options={{
+                  minimap: { enabled: false },
+                  fontSize: 14,
+                  fontFamily: '"Fira Code", monospace',
+                  padding: { top: 16 },
+                  scrollBeyondLastLine: false,
+                  smoothScrolling: true,
+                }}
+                loading={<div className="p-4 text-slate-400 flex items-center gap-2"><RefreshCw className="w-4 h-4 animate-spin"/> Cargando Monaco Editor...</div>}
               />
             </div>
 

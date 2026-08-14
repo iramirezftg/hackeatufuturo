@@ -111,10 +111,10 @@ export default function Pricing({ onSelectPlan }) {
               
               <div className="mb-8">
                 <div className="flex items-baseline gap-2">
-                  <span className="text-4xl sm:text-5xl font-black text-white">$2,999</span>
-                  <span className="text-slate-400 text-sm">MXN / mes</span>
+                  <span className="text-4xl sm:text-5xl font-black text-white">$999</span>
+                  <span className="text-slate-400 font-medium">/ único pago</span>
                 </div>
-                <div className="text-xs text-purple-400 font-semibold mt-1 flex items-center gap-1">
+                <div className="text-sm text-cyan-400 font-semibold mb-6 flex items-center justify-center sm:justify-start gap-1">
                   <Zap className="w-3.5 h-3.5" />
                   <span>Disponible opción de Pago Diferido (0% riesgo)</span>
                 </div>

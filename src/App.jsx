@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Navbar from './components/Navbar';
 import Hero from './components/Hero';
 import Pricing from './components/Pricing';
@@ -26,6 +26,19 @@ function MainAppContent() {
   const [aiCoachOpen, setAiCoachOpen] = useState(false);
   const [currentView, setCurrentView] = useState('landing'); // 'landing' or 'dashboard'
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('payment') === 'success') {
+      // Remover param de la url
+      window.history.replaceState({}, document.title, window.location.pathname);
+      setCurrentView('dashboard');
+      setTimeout(() => alert('¡Pago exitoso! Bienvenido a Hackea Tu Futuro Premium.'), 500);
+    } else if (params.get('payment') === 'cancelled') {
+      window.history.replaceState({}, document.title, window.location.pathname);
+      alert('Pago cancelado. Puedes intentarlo de nuevo cuando estés listo.');
+    }
+  }, []);
+
   const handleOpenAuth = (mode = 'register') => {
     setAuthMode(mode);
     setAuthModalOpen(true);
@@ -40,8 +53,8 @@ function MainAppContent() {
     let planData = {
       id: 'pro',
       name: 'Programa Premium Hackea Tu Futuro',
-      price: '$2,999 MXN',
-      priceNumber: 2999
+      price: '$999 MXN',
+      priceNumber: 999
     };
 
     if (planType === 'isa' || planType === 'deferred') {

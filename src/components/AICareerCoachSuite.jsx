@@ -7,8 +7,10 @@ import {
 } from 'lucide-react';
 
 import UpgradeModal from './UpgradeModal';
+import { useAuth } from '../context/AuthContext';
 
 export default function AICareerCoachSuite({ onOpenGlobalCoach }) {
+  const { token } = useAuth();
   // Modules: 'chat', 'cv', 'mock', 'followup', 'roadmap', 'analytics', 'recommendations'
   const [activeModule, setActiveModule] = useState('chat');
   const [currentPlan, setCurrentPlan] = useState('pro'); // 'free' or 'pro'
@@ -41,7 +43,7 @@ export default function AICareerCoachSuite({ onOpenGlobalCoach }) {
     'Dame una estrategia para cambiar de área a Fullstack Developer',
   ];
 
-  const handleSendChat = (text) => {
+  const handleSendChat = async (text) => {
     const messageToSend = text || chatInput;
     if (!messageToSend.trim()) return;
 
@@ -50,23 +52,36 @@ export default function AICareerCoachSuite({ onOpenGlobalCoach }) {
     setChatInput('');
     setIsTyping(true);
 
-    setTimeout(() => {
-      let reply = '¡Excelente pregunta! ';
-      const lower = messageToSend.toLowerCase();
+    try {
+      const formattedHistory = chatMessages.map(msg => ({
+        role: msg.sender === 'user' ? 'user' : 'model',
+        parts: [{ text: msg.text }]
+      }));
 
-      if (lower.includes('salario') || lower.includes('20%') || lower.includes('negocio')) {
-        reply += 'Para negociar un incremento salarial del 20% o más:\n\n1. **Investiga el mercado:** Consulta rangos salariales en Glassdoor o Levels.fyi para tu rol y nivel de experiencia.\n2. **Demuestra impacto medible:** No hables solo de tus responsabilidades, resalta métricas reales (ej. "Optimicé la velocidad de la app en un 35% y reduje bugs en producción").\n3. **Ancla alto con un rango:** En lugar de dar una cifra exacta, da un rango donde tu objetivo deseado sea el valor mínimo.\n4. **Considera el paquete total:** Si el sueldo base es fijo, negocia bonos, días libres adicionales, presupuesto para capacitación o trabajo remoto.';
-      } else if (lower.includes('cv') || lower.includes('github')) {
-        reply += 'Para destacar en tu perfil técnico:\n\n• Agrega READMEs profesionales con GIFs/demos en vivo en tus proyectos.\n• Destaca la arquitectura y las tecnologías que usaste.\n• Incluye métricas de rendimiento y enlaces funcionales.';
-      } else if (lower.includes('entrevista') || lower.includes('preguntas')) {
-        reply += 'Al final de la entrevista, haz preguntas estratégicas como:\n\n1. "¿Cuáles son los mayores desafíos técnicos que el equipo enfrenta actualmente?"\n2. "¿Cómo miden el éxito de este rol en los primeros 90 días?"\n3. "¿Qué oportunidades de crecimiento o mentoría existen dentro del equipo?"';
+      const res = await fetch('/api/ai/chat', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          prompt: messageToSend,
+          history: formattedHistory
+        })
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        setChatMessages([...newMsgs, { sender: 'bot', text: data.response }]);
       } else {
-        reply += 'Para alcanzar tu siguiente objetivo profesional, te recomiendo definir un roadmap de 90 días enfocado en proyectos reales de alto impacto, práctica constante de algoritmos/arquitectura y retroalimentación directa con mentores seniors.';
+        setChatMessages([...newMsgs, { sender: 'bot', text: `❌ Error: ${data.error}` }]);
       }
-
-      setChatMessages([...newMsgs, { sender: 'bot', text: reply }]);
+    } catch (error) {
+      console.error(error);
+      setChatMessages([...newMsgs, { sender: 'bot', text: '❌ Error de red al comunicarse con el Coach IA.' }]);
+    } finally {
       setIsTyping(false);
-    }, 1000);
+    }
   };
 
   // ================= MODULE 2: ANÁLISIS DE CV CON IA =================
@@ -176,34 +191,34 @@ export default function AICareerCoachSuite({ onOpenGlobalCoach }) {
   const [generatedEmail, setGeneratedEmail] = useState(null);
   const [copiedEmail, setCopiedEmail] = useState(false);
 
-  const handleGenerateFollowup = (e) => {
+  const handleGenerateFollowup = async (e) => {
     e.preventDefault();
     if (!followupData.company || !followupData.role) return;
 
     setIsGeneratingEmail(true);
     setGeneratedEmail(null);
 
-    setTimeout(() => {
+    try {
+      const res = await fetch('/api/ai/followup', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify(followupData)
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setGeneratedEmail(data.email);
+      } else {
+        setGeneratedEmail(`Error: ${data.error}`);
+      }
+    } catch (error) {
+      console.error(error);
+      setGeneratedEmail('Error de conexión con IA.');
+    } finally {
       setIsGeneratingEmail(false);
-      const interviewerName = followupData.interviewer || 'Equipo de Selección';
-      const emailBody = `Asunto: Agradecimiento por la entrevista para el puesto de ${followupData.role} en ${followupData.company}
-
-Estimado/a ${interviewerName},
-
-Querías agradecerte sinceramente por el tiempo dedicado durante la entrevista de hoy para el rol de ${followupData.role} en ${followupData.company}.
-
-Disfruté mucho aprender más sobre la visión del equipo y los proyectos que están impulsando. ${followupData.summary ? `En particular, me entusiasmó mucho nuestra conversación sobre: "${followupData.summary}".` : ''}
-
-${followupData.feedback ? `Aprecio mucho los comentarios compartidos respecto a: "${followupData.feedback}".` : ''}
-
-Quedo a tu entera disposición si necesitan referencias adicionales o muestras de mi trabajo. Espero con entusiasmo los siguientes pasos del proceso.
-
-Saludos cordiales,
-[Tu Nombre]
-[Tu Teléfono / LinkedIn]`;
-
-      setGeneratedEmail(emailBody);
-    }, 1500);
+    }
   };
 
   // ================= MODULE 5: GENERADOR DE RUTA DE CARRERA (BASE44 SCREENSHOT 2) =================
@@ -227,36 +242,35 @@ Saludos cordiales,
   const [isGeneratingRoadmap, setIsGeneratingRoadmap] = useState(false);
   const [generatedRoadmap, setGeneratedRoadmap] = useState(null);
 
-  const handleGenerateRoadmap = (e) => {
+  const handleGenerateRoadmap = async (e) => {
     e.preventDefault();
     setIsGeneratingRoadmap(true);
     setGeneratedRoadmap(null);
 
-    setTimeout(() => {
-      setIsGeneratingRoadmap(false);
-      setGeneratedRoadmap({
-        targetTitle: 'Senior Engineering Manager / Staff Technical Lead',
-        timeframe: '12 a 18 meses',
-        estimatedSalary: roadmapForm.expectedSalary || '$110k - $140k USD',
-        milestones: [
-          {
-            phase: 'Fase 1: Meses 1 - 3 (Consolidación Técnica & Arquitectura)',
-            action: 'Profundizar en System Design para sistemas distribuidos y mentoría de desarrolladores Juniors.',
-            skills: ['System Architecture', 'Code Review Best Practices', 'Performance Profiling']
-          },
-          {
-            phase: 'Fase 2: Meses 4 - 8 (Liderazgo de Proyectos & Producto)',
-            action: 'Liderar células de desarrollo multifuncionales conectando métricas de ingeniería con OKRs de negocio.',
-            skills: ['Agile Roadmap Planning', 'Cross-functional Collaboration', 'Product Analytics']
-          },
-          {
-            phase: 'Fase 3: Meses 9 - 12 (Estrategia & Negociación)',
-            action: 'Optimizar procesos de contratación interna y representar al equipo en decisiones ejecutivas.',
-            skills: ['Tech Hiring & Culture', 'Executive Communication', 'Budget & Resource Allocation']
-          }
-        ]
+    try {
+      const res = await fetch('/api/ai/roadmap', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          currentRole: roadmapForm.currentRole,
+          expectedSalary: roadmapForm.expectedSalary,
+        })
       });
-    }, 1800);
+      const data = await res.json();
+      if (res.ok) {
+        setGeneratedRoadmap(data.roadmap);
+      } else {
+        alert(`Error: ${data.error}`);
+      }
+    } catch (error) {
+      console.error(error);
+      alert('Error de conexión con IA.');
+    } finally {
+      setIsGeneratingRoadmap(false);
+    }
   };
 
   // ================= MODULE 6: ANALYTICS & RECOMENDACIONES =================

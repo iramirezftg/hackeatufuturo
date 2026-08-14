@@ -1,0 +1,95 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String        @id @default(uuid())
+  name         String
+  email        String        @unique
+  password     String
+  role         String        @default("student")
+  plan         String        @default("free")
+  createdAt    DateTime      @default(now())
+  avatarUrl    String?
+  streakDays   Int           @default(1)
+  totalHours   Int           @default(0)
+  transactions Transaction[]
+  bookings     Booking[]
+}
+
+model Transaction {
+  id            String   @id @default(uuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id])
+  planId        String
+  planName      String
+  amount        Float
+  currency      String   @default("MXN")
+  status        String   @default("completed")
+  paymentMethod String
+  createdAt     DateTime @default(now())
+  receiptUrl    String?
+}
+
+model Course {
+  id                 String   @id @default(uuid())
+  title              String
+  category           String
+  description        String
+  icon               String
+  totalLessons       Int      @default(0)
+  completedLessons   Int      @default(0)
+  progressPercentage Int      @default(0)
+  instructor         String
+  modules            Module[]
+}
+
+model Module {
+  id       String   @id @default(uuid())
+  courseId String
+  course   Course   @relation(fields: [courseId], references: [id])
+  title    String
+  duration String
+  lessons  Lesson[]
+}
+
+model Lesson {
+  id        String  @id @default(uuid())
+  moduleId  String
+  module    Module  @relation(fields: [moduleId], references: [id])
+  title     String
+  duration  String
+  completed Boolean @default(false)
+  videoUrl  String
+}
+
+model Mentor {
+  id             String    @id @default(uuid())
+  name           String
+  role           String
+  expertise      String    // Will store JSON string
+  avatar         String
+  availableTimes String    // Will store JSON string
+  bookings       Booking[]
+}
+
+model Booking {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id])
+  mentorId   String
+  mentor     Mentor   @relation(fields: [mentorId], references: [id])
+  mentorName String
+  dateTime   String
+  topic      String
+  status     String   @default("confirmed")
+  meetUrl    String?
+}

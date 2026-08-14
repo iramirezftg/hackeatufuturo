@@ -54,6 +54,13 @@ export default function PaymentModal({ isOpen, plan, onClose, onSuccess }) {
         if (!res.ok) {
           throw new Error(data.error || 'Error procesando la transacción.');
         }
+
+        // Si el backend devuelve una URL de Stripe, redirigimos
+        if (data.url) {
+          window.location.href = data.url;
+          return;
+        }
+
       } catch (fetchErr) {
         if (fetchErr.message.includes('JSON') || fetchErr.name === 'TypeError') {
           // Fallback response for offline dev mode
@@ -64,7 +71,7 @@ export default function PaymentModal({ isOpen, plan, onClose, onSuccess }) {
               id: 'tx_' + Date.now(),
               planId: plan.id,
               planName: plan.name,
-              amount: isISA ? 0 : (plan.priceNumber || 1499),
+              amount: isISA ? 0 : (plan.priceNumber || 999),
               paymentMethod: isISA ? 'Acuerdo ISA' : 'Tarjeta de Crédito / Débito',
               currency: 'MXN',
               createdAt: new Date().toISOString()
@@ -154,7 +161,7 @@ export default function PaymentModal({ isOpen, plan, onClose, onSuccess }) {
               <p className="text-sm text-slate-400 mt-1">
                 {isISA
                   ? 'Estudia ahora $0 iniciales y paga cuando consigas empleo tech.'
-                  : `Acceso inmediato al programa completo por ${plan.price || '$1,499 MXN'}`}
+                  : `Acceso inmediato al programa completo por ${plan.price || '$999 MXN'}`}
               </p>
             </div>
 
@@ -254,7 +261,7 @@ export default function PaymentModal({ isOpen, plan, onClose, onSuccess }) {
                     </>
                   ) : (
                     <>
-                      <span>{isISA ? 'Confirmar e Iniciar Programa ($0 MXN)' : `Pagar ${plan.price || '$1,499 MXN'}`}</span>
+                      <span>{isISA ? 'Confirmar e Iniciar Programa ($0 MXN)' : `Pagar ${plan.price || '$999 MXN'}`}</span>
                       <ArrowRight className="w-4 h-4" />
                     </>
                   )}
