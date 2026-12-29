@@ -11,6 +11,7 @@ import Enterprise from './components/Enterprise';
 import Faq from './components/Faq';
 import Footer from './components/Footer';
 import RelaunchLanding from './components/RelaunchLanding';
+import CoachPilot from './components/CoachPilot';
 import AICoachModal from './components/AICoachModal';
 import RegisterModal from './components/RegisterModal';
 import PaymentModal from './components/PaymentModal';
@@ -184,6 +185,7 @@ function PublicRelaunchApp() {
 }
 
 export default function App() {
+  if (new URLSearchParams(window.location.search).get('coach') === 'pilot') return <CoachPilot />;
   // Public landing works entirely in the browser. No auth, signup or payment API
   // is initialized until student access is explicitly enabled after verification.
   if (relaunchPreview && !studentPortalEnabled) return <PublicRelaunchApp />;
