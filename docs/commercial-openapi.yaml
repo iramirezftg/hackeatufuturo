@@ -1,0 +1,48 @@
+openapi: 3.1.0
+info:
+  title: Hackea tu Futuro commercial portal
+  version: 0.1.0
+paths:
+  /api/commercial/config:
+    get:
+      description: Public availability, payment mode, approved price and public OAuth config; no credentials.
+      responses:
+        '200': {description: Configuration or disabled}
+  /api/commercial/account:
+    get:
+      security: [{bearer: []}]
+      responses:
+        '200': {description: Own consent, entitlement and progress; paid curriculum only after verified payment}
+        '401': {description: Invalid or unverified identity}
+    post:
+      security: [{bearer: []}]
+      description: Explicit adult and versioned terms acceptance for an authenticated verified Google account.
+      responses:
+        '200': {description: Own account}
+        '400': {description: Missing acceptance}
+  /api/commercial/checkout:
+    post:
+      security: [{bearer: []}]
+      description: Create or reuse one open Stripe Checkout Session for the current user and configured MXN price; never trust browser amount, payment status or ID.
+      responses:
+        '200': {description: Stripe-hosted session URL}
+        '401': {description: Invalid identity}
+        '403': {description: Adult consent missing}
+        '409': {description: Already purchased or pending review}
+  /api/commercial/progress:
+    post:
+      security: [{bearer: []}]
+      description: Save one allowlisted exercise for current paid account.
+      responses:
+        '200': {description: Saved}
+        '403': {description: No paid entitlement}
+  /api/commercial/webhook:
+    post:
+      description: Verify Stripe raw body HMAC and timestamp, mode, amount, currency, order, session and current charge status. Replay-safe transactional entitlement updates. No client callback grants access.
+      responses:
+        '200': {description: Verified event applied or irrelevant}
+        '400': {description: Invalid signature or payload}
+        '503': {description: Transient failure; Stripe should retry}
+components:
+  securitySchemes:
+    bearer: {type: http, scheme: bearer, bearerFormat: JWT}

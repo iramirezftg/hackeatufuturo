@@ -1,0 +1,2 @@
+# Condiciones de compra – borrador pendiente de revisión
+Oferta aprobada: $299 MXN, pago único (no suscripción), tres rutas y nueve ejercicios con progreso. No incluye mentoría individual, empleo garantizado, certificación ni IA ilimitada. Antes de habilitar el cobro real confirmar identidad comercial, domicilio de contacto, datos para comprobantes, impuestos aplicables, duración del acceso, plazo y mecanismo de cancelación/reembolso conforme a normativa aplicable, soporte y proceso de reclamaciones. No publicar ni solicitar aceptación del presente borrador.

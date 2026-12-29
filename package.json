@@ -12,7 +12,9 @@
     "test:coach": "node --test tests/coach-pilot.test.js tests/coach-chat.test.js",
     "test:coach:ui": "npm run build && node --test tests/coach-pilot-ui.test.js",
     "test:portal": "node --test tests/student-portal.test.js",
-    "test:portal:ui": "npm run build && node --test tests/student-portal-ui.test.js"
+    "test:portal:ui": "npm run build && node --test tests/student-portal-ui.test.js",
+    "test:commercial": "node --test tests/commercial.test.js",
+    "test:commercial:ui": "npm run build && node --test tests/commercial-ui.test.js"
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.1",
