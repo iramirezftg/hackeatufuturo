@@ -2,12 +2,10 @@ import React, { useState } from 'react';
 import { X, Bot, Send, Sparkles, User, RefreshCw, CheckCircle2 } from 'lucide-react';
 
 export default function AICoachModal({ isOpen, onClose }) {
-  if (!isOpen) return null;
-
   const [messages, setMessages] = useState([
     {
       sender: 'bot',
-      text: '¡Hola! Soy tu AI Coach de Hackea tu Futuro. 🚀 ¿Quieres simular una pregunta de entrevista técnica o necesitas retroalimentación para tu CV?',
+      text: '¡Hola! Esta es una demostración guiada de Hackea tu Futuro con ejemplos predefinidos. No está conectada a un modelo de IA ni evalúa documentos. No compartas datos personales.',
     },
   ]);
   const [input, setInput] = useState('');
@@ -22,7 +20,7 @@ export default function AICoachModal({ isOpen, onClose }) {
 
   const handleSend = (userText) => {
     const textToSend = userText || input;
-    if (!textToSend.trim()) return;
+    if (!textToSend.trim() || isTyping) return;
 
     const newMsgs = [...messages, { sender: 'user', text: textToSend }];
     setMessages(newMsgs);
@@ -48,9 +46,11 @@ export default function AICoachModal({ isOpen, onClose }) {
     }, 1200);
   };
 
+  if (!isOpen) return null;
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in">
-      <div className="w-full max-w-2xl bg-[#080d1a] border border-cyan-500/30 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
+      <div role="dialog" aria-modal="true" aria-labelledby="coach-demo-dialog-title" className="w-full max-w-2xl bg-[#080d1a] border border-cyan-500/30 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
         
         {/* Header */}
         <div className="p-4 sm:p-6 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between">
@@ -60,14 +60,15 @@ export default function AICoachModal({ isOpen, onClose }) {
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="font-bold text-white text-base">AI Coach Demo</h3>
-                <span className="px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 text-[10px] font-semibold">24/7 ACTIVO</span>
+                <h3 id="coach-demo-dialog-title" className="font-bold text-white text-base">AI Coach Demo</h3>
+                <span className="px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 text-[10px] font-semibold">DEMO LOCAL</span>
               </div>
-              <p className="text-xs text-slate-400">Entrenado con entrevistas reales de la industria tech</p>
+              <p className="text-xs text-slate-400">Respuestas predefinidas, no IA conectada</p>
             </div>
           </div>
           <button
             onClick={onClose}
+            aria-label="Cerrar demo"
             className="p-2 text-slate-400 hover:text-white rounded-xl hover:bg-slate-800 transition-colors"
           >
             <X className="w-5 h-5" />
@@ -108,7 +109,7 @@ export default function AICoachModal({ isOpen, onClose }) {
           {isTyping && (
             <div className="flex gap-3 justify-start items-center text-xs text-slate-400 italic">
               <Bot className="w-4 h-4 text-cyan-400 animate-spin" />
-              <span>AI Coach está escribiendo una respuesta...</span>
+              <span>Preparando un ejemplo de práctica...</span>
             </div>
           )}
         </div>
@@ -119,6 +120,7 @@ export default function AICoachModal({ isOpen, onClose }) {
             <button
               key={idx}
               onClick={() => handleSend(p)}
+              disabled={isTyping}
               className="text-xs bg-slate-800 hover:bg-slate-700 text-cyan-300 px-3 py-1.5 rounded-lg border border-slate-700 transition-colors text-left truncate max-w-xs"
             >
               ⚡ {p}
@@ -138,6 +140,8 @@ export default function AICoachModal({ isOpen, onClose }) {
           />
           <button
             onClick={() => handleSend()}
+            aria-label="Enviar consulta de ejemplo"
+            disabled={isTyping || !input.trim()}
             className="px-5 py-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold transition-all flex items-center justify-center shrink-0"
           >
             <Send className="w-4 h-4" />

@@ -10,11 +10,16 @@ import Universities from './components/Universities';
 import Enterprise from './components/Enterprise';
 import Faq from './components/Faq';
 import Footer from './components/Footer';
+import RelaunchLanding from './components/RelaunchLanding';
 import AICoachModal from './components/AICoachModal';
 import RegisterModal from './components/RegisterModal';
 import PaymentModal from './components/PaymentModal';
 import StudentDashboard from './components/StudentDashboard';
 import { AuthProvider, useAuth } from './context/AuthContext';
+
+// Public relaunch is the default. Legacy and connected student access require explicit opt-in.
+const relaunchPreview = import.meta.env.VITE_LEGACY_LANDING !== 'true';
+const studentPortalEnabled = import.meta.env.VITE_STUDENT_PORTAL_ENABLED === 'true';
 
 function MainAppContent() {
   const { user } = useAuth();
@@ -86,6 +91,16 @@ function MainAppContent() {
 
   return (
     <div className="min-h-screen bg-[#060913] text-slate-100 font-sans antialiased overflow-x-hidden selection:bg-cyan-500 selection:text-white">
+      {relaunchPreview ? (
+        <RelaunchLanding
+          user={user}
+          studentAccessEnabled={studentPortalEnabled}
+          onOpenAuth={handleOpenAuth}
+          onOpenDashboard={() => setCurrentView('dashboard')}
+          onOpenCoachDemo={() => setAiCoachOpen(true)}
+        />
+      ) : (
+        <>
       {/* Navigation Header */}
       <Navbar
         onOpenAuth={handleOpenAuth}
@@ -126,6 +141,8 @@ function MainAppContent() {
 
       {/* Footer */}
       <Footer onOpenAuth={handleOpenAuth} />
+        </>
+      )}
 
       {/* Interactive Modals */}
       <AICoachModal
@@ -156,7 +173,20 @@ function MainAppContent() {
   );
 }
 
+function PublicRelaunchApp() {
+  const [coachOpen, setCoachOpen] = useState(false);
+  return (
+    <>
+      <RelaunchLanding onOpenCoachDemo={() => setCoachOpen(true)} />
+      <AICoachModal isOpen={coachOpen} onClose={() => setCoachOpen(false)} />
+    </>
+  );
+}
+
 export default function App() {
+  // Public landing works entirely in the browser. No auth, signup or payment API
+  // is initialized until student access is explicitly enabled after verification.
+  if (relaunchPreview && !studentPortalEnabled) return <PublicRelaunchApp />;
   return (
     <AuthProvider>
       <MainAppContent />

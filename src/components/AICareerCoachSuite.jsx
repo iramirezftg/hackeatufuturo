@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { 
   Bot, Sparkles, MessageSquare, FileText, Video, BarChart3, Target, 
   Upload, CheckCircle2, AlertCircle, ArrowRight, Zap, RefreshCw, Send, 
@@ -8,6 +8,7 @@ import {
 
 import UpgradeModal from './UpgradeModal';
 import { useAuth } from '../context/AuthContext';
+import { requestCoachChat } from '../lib/coachChat';
 
 export default function AICareerCoachSuite({ onOpenGlobalCoach }) {
   const { token } = useAuth();
@@ -30,11 +31,13 @@ export default function AICareerCoachSuite({ onOpenGlobalCoach }) {
   const [chatMessages, setChatMessages] = useState([
     {
       sender: 'bot',
-      text: '¡Hola! Soy tu AI Career Coach 24/7. Estoy listo para ayudarte con estrategias de carrera, optimización de CV, técnicas de negociación salarial o preparación para tu próxima entrevista.',
+      text: '¡Hola! Aquí puedes plantear dudas de carrera y entrevistas cuando el servicio de IA esté conectado. No incluyas contraseñas, datos de contacto ni información confidencial.',
     },
   ]);
   const [chatInput, setChatInput] = useState('');
   const [isTyping, setIsTyping] = useState(false);
+  const successfulPairs = useRef([]);
+  const sending = useRef(false);
 
   const samplePrompts = [
     '¿Cómo negocio un salario un 20% más alto?',
@@ -44,92 +47,46 @@ export default function AICareerCoachSuite({ onOpenGlobalCoach }) {
   ];
 
   const handleSendChat = async (text) => {
-    const messageToSend = text || chatInput;
-    if (!messageToSend.trim()) return;
-
-    const newMsgs = [...chatMessages, { sender: 'user', text: messageToSend }];
-    setChatMessages(newMsgs);
+    const messageToSend = (text || chatInput).trim();
+    if (!messageToSend || sending.current) return;
+    sending.current = true;
+    setChatMessages(msgs => [...msgs, { sender: 'user', text: messageToSend }]);
     setChatInput('');
     setIsTyping(true);
-
     try {
-      const formattedHistory = chatMessages.map(msg => ({
-        role: msg.sender === 'user' ? 'user' : 'model',
-        parts: [{ text: msg.text }]
-      }));
-
-      const res = await fetch('/api/ai/chat', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({
-          prompt: messageToSend,
-          history: formattedHistory
-        })
-      });
-
-      const data = await res.json();
-      if (res.ok) {
-        setChatMessages([...newMsgs, { sender: 'bot', text: data.response }]);
-      } else {
-        setChatMessages([...newMsgs, { sender: 'bot', text: `❌ Error: ${data.error}` }]);
+      const result = await requestCoachChat({prompt:messageToSend, token, pairs:successfulPairs.current});
+      if (result.kind === 'answer') {
+        successfulPairs.current = [...successfulPairs.current, {prompt:messageToSend, response:result.message}].slice(-6);
       }
-    } catch (error) {
-      console.error(error);
-      setChatMessages([...newMsgs, { sender: 'bot', text: '❌ Error de red al comunicarse con el Coach IA.' }]);
+      setChatMessages(msgs => [...msgs, {sender:'bot', text:result.message, kind:result.kind}]);
     } finally {
+      sending.current = false;
       setIsTyping(false);
     }
   };
 
   // ================= MODULE 2: ANÁLISIS DE CV CON IA =================
-  const [cvFile, setCvFile] = useState(null);
-  const [isAnalyzingCV, setIsAnalyzingCV] = useState(false);
   const [cvResult, setCvResult] = useState(null);
-
-  const handleSimulateCVUpload = (e) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      setCvFile(file);
-      analyzeCV(file.name);
-    }
-  };
-
-  const analyzeCV = (fileName) => {
-    setIsAnalyzingCV(true);
-    setCvResult(null);
-
-    setTimeout(() => {
-      setIsAnalyzingCV(false);
-      setCvResult({
-        fileName: fileName || 'Mi_Curriculum_Tech.pdf',
-        atsScore: 88,
-        summary: 'Tu CV tiene una estructura sólida con keywords clave de desarrollo Frontend y React.',
-        strengths: [
-          'Estructura clara de secciones y formato legible por filtros ATS.',
-          'Manejo destacado de stack moderno (React, JavaScript ES6+, Tailwind CSS).',
-          'Inclusión de enlaces a proyectos en GitHub y repositorios públicos.'
-        ],
-        weaknesses: [
-          'Faltan métricas cuantitativas de impacto en las descripciones de tus experiencias pasadas.',
-          'Sección de Educación podría sintetizarse para dar más peso a Proyectos y Logros Técnicos.'
-        ],
-        actionableTips: [
-          'Reemplaza verbos pasivos por verbos de acción ("Lideré", "Implementé", "Reduje").',
-          'Agrega palabras clave de Backend (Node.js, Express, PostgreSQL) para aspirar a roles Fullstack.',
-          'Asegúrate de colocar tu correo electrónico y LinkedIn en la cabecera principal.'
-        ]
-      });
-    }, 2000);
+  const analyzeCV = () => {
+    setCvResult({
+      fileName: 'Checklist de CV tech',
+      summary: 'Esta guía es una lista orientativa; no se ha leído ni calificado ningún CV.',
+      strengths: [
+        'Confirma que las secciones sean claras y el texto legible.',
+        'Incluye las tecnologías que puedes demostrar con proyectos.',
+        'Revisa que tus enlaces públicos a portafolio y GitHub funcionen.'
+      ],
+      weaknesses: [
+        'Evita experiencia inventada. Si tienes resultados, explica cómo los mediste.',
+        'Asegúrate de adaptar el CV a un puesto concreto.'
+      ]
+    });
   };
 
   // ================= MODULE 3: MOCK INTERVIEWS (3 CATEGORÍAS BASE44) =================
   const [selectedInterviewCategory, setSelectedInterviewCategory] = useState(null); // 'hr', 'psychometric', 'technical'
   const [userAnswer, setUserAnswer] = useState('');
   const [feedback, setFeedback] = useState(null);
-  const [isEvaluating, setIsEvaluating] = useState(false);
 
   const interviewDetails = {
     hr: {
@@ -166,17 +123,12 @@ export default function AICareerCoachSuite({ onOpenGlobalCoach }) {
 
   const handleEvaluateAnswer = () => {
     if (!userAnswer.trim()) return;
-    setIsEvaluating(true);
-
-    setTimeout(() => {
-      setIsEvaluating(false);
-      setFeedback({
-        score: 94,
-        positives: 'Estructura clara de respuesta usando el método STAR. Demostraste aplomo y madurez profesional.',
-        improvement: 'Puedes sintetizar la parte introductoria para dar más tiempo a la solución técnica planteada.',
-        starScore: '⭐⭐⭐⭐⭐'
-      });
-    }, 1500);
+    const checklists = {
+      hr: {positives: 'Comprueba si explicaste la situación, la tarea, cómo actuaste y qué resultado obtuviste.', improvement: 'Elige un ejemplo específico y evita generalizaciones. Practica una versión más breve.'},
+      psychometric: {positives: 'Reflexiona sobre cómo priorizaste, comunicaste el riesgo y pediste ayuda.', improvement: 'Esto es un ejercicio orientativo, no una evaluación psicométrica validada.'},
+      technical: {positives: 'Comprueba que explicaste supuestos, alternativas y una forma de comprobar la solución.', improvement: 'Ensaya cómo defenderías una decisión técnica frente a preguntas de seguimiento.'}
+    };
+    setFeedback(checklists[selectedInterviewCategory] || checklists.hr);
   };
 
   // ================= MODULE 4: ASISTENTE POST-ENTREVISTA (BASE44 SCREENSHOT 1) =================
@@ -288,7 +240,7 @@ export default function AICareerCoachSuite({ onOpenGlobalCoach }) {
       {/* Interactive Plan Switcher Bar for Demo Testing */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between bg-slate-950 border border-slate-800 p-4 rounded-2xl gap-3">
         <div className="flex items-center gap-3">
-          <span className="text-xs text-slate-400 font-semibold">Modo de Cuenta:</span>
+          <span className="text-xs text-slate-400 font-semibold">Modo de demostración (no cambia tu cuenta):</span>
           <span className={`px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1.5 ${
             currentPlan === 'pro' 
               ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' 
@@ -316,15 +268,15 @@ export default function AICareerCoachSuite({ onOpenGlobalCoach }) {
           <div className="space-y-3 max-w-2xl">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-gradient-to-r from-amber-500/20 to-yellow-500/20 border border-amber-500/40 text-amber-300 text-xs font-bold shadow-lg">
               <Sparkles className="w-4 h-4 text-amber-400 animate-pulse" />
-              <span>{currentPlan === 'pro' ? '¡Bienvenido a Premium! 🎉' : 'Nivel Gratuito Activo ⚡'}</span>
+              <span>{currentPlan === 'pro' ? 'Vista de funciones Premium' : 'Vista de funciones gratuitas'}</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
               AI Career Coach Suite
             </h1>
             <p className="text-slate-300 text-sm sm:text-base leading-relaxed">
               {currentPlan === 'pro' 
-                ? 'Tienes acceso completo a todas las funciones de tu AI Career Coach: Generador de Rutas de Carrera, Simuladores de Entrevista y Analytics de Mercado.'
-                : 'Explora el Chat IA y la Ruta de Carrera. Actualiza a Premium para desbloquear Analytics de Mercado y Simuladores de Entrevista Avanzados.'}
+                ? 'Explora la suite de carrera. Chat, seguimiento y roadmap dependen del backend; otros módulos contienen ejemplos educativos.'
+                : 'Explora las funciones educativas. Esta vista no confirma tu plan ni contratación.'}
             </p>
           </div>
 
@@ -334,7 +286,7 @@ export default function AICareerCoachSuite({ onOpenGlobalCoach }) {
               className="px-5 py-3 rounded-2xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-sm transition-all shadow-lg shadow-cyan-500/25 flex items-center gap-2"
             >
               <MessageSquare className="w-4 h-4" />
-              <span>Chat IA 24/7</span>
+              <span>Chat de carrera</span>
             </button>
             <button 
               onClick={() => setActiveModule('roadmap')}
@@ -354,7 +306,7 @@ export default function AICareerCoachSuite({ onOpenGlobalCoach }) {
           { id: 'mock', label: 'Simulador Entrevistas', icon: Video, isPremium: false },
           { id: 'followup', label: 'Seguimiento Post-Entrevista', icon: Mail, isPremium: false },
           { id: 'roadmap', label: 'Ruta de Carrera', icon: Target, isPremium: false },
-          { id: 'cv', label: 'Análisis de CV', icon: FileText, isPremium: false },
+          { id: 'cv', label: 'Checklist de CV', icon: FileText, isPremium: false },
           { id: 'analytics', label: 'Analytics', icon: BarChart3, badge: '👑', isPremium: true },
           { id: 'recommendations', label: 'Recomendaciones', icon: Star, badge: '👑', isPremium: true },
         ].map((tab) => {
@@ -392,9 +344,9 @@ export default function AICareerCoachSuite({ onOpenGlobalCoach }) {
               <div>
                 <h3 className="text-lg font-bold text-white flex items-center gap-2">
                   Chat con Coach IA
-                  <span className="px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 text-xs font-semibold">24/7 ACTIVO</span>
+                  <span className="px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 text-xs font-semibold">SUJETO A CONEXIÓN</span>
                 </h3>
-                <p className="text-xs text-slate-400">Tu coach personal disponible para resolver dudas de carrera y negociación.</p>
+                <p className="text-xs text-slate-400">Consulta al Coach si está conectado. Las respuestas no sustituyen orientación profesional.</p>
               </div>
             </div>
           </div>
@@ -412,6 +364,7 @@ export default function AICareerCoachSuite({ onOpenGlobalCoach }) {
                     ? 'bg-blue-600 text-white rounded-tr-none'
                     : 'bg-slate-800/90 text-slate-200 border border-slate-700 rounded-tl-none'
                 }`}>
+                  {m.kind && m.kind !== 'answer' && <span className="block text-amber-300 font-bold mb-1">Sin respuesta IA</span>}
                   {m.text}
                 </div>
               </div>
@@ -420,7 +373,7 @@ export default function AICareerCoachSuite({ onOpenGlobalCoach }) {
             {isTyping && (
               <div className="flex gap-3 justify-start items-center text-xs text-slate-400 italic">
                 <Bot className="w-4 h-4 text-cyan-400 animate-spin" />
-                <span>Coach IA está analizando tu consulta...</span>
+                <span>Consultando el servicio...</span>
               </div>
             )}
           </div>
@@ -432,6 +385,7 @@ export default function AICareerCoachSuite({ onOpenGlobalCoach }) {
                 <button
                   key={i}
                   onClick={() => handleSendChat(prompt)}
+                  disabled={isTyping}
                   className="text-xs bg-slate-800 hover:bg-slate-700 text-cyan-300 px-3.5 py-2 rounded-xl border border-slate-700 transition-colors text-left font-medium"
                 >
                   ⚡ {prompt}
@@ -447,10 +401,13 @@ export default function AICareerCoachSuite({ onOpenGlobalCoach }) {
               onChange={(e) => setChatInput(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleSendChat()}
               placeholder="Pregúntale a tu coach sobre salario, CV o entrevistas..."
+              maxLength={2000}
               className="flex-1 px-4 py-3.5 rounded-2xl bg-slate-800 border border-slate-700 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-cyan-500 transition-all"
             />
             <button
               onClick={() => handleSendChat()}
+              disabled={isTyping || !chatInput.trim()}
+              aria-label="Enviar pregunta"
               className="px-6 py-3.5 rounded-2xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-sm transition-all shadow-lg flex items-center justify-center shrink-0"
             >
               <Send className="w-4 h-4" />
@@ -465,7 +422,7 @@ export default function AICareerCoachSuite({ onOpenGlobalCoach }) {
           <div className="text-center max-w-xl mx-auto space-y-2">
             <h2 className="text-2xl sm:text-3xl font-extrabold text-white">Elige tu tipo de entrevista</h2>
             <p className="text-xs sm:text-sm text-slate-400">
-              Practica con simuladores interactivos entrenados para evaluar cultura, psicología laboral y código.
+              Practica con preguntas preparadas y listas de autoevaluación; aún no hay una evaluación individual de IA.
             </p>
           </div>
 
@@ -508,7 +465,7 @@ export default function AICareerCoachSuite({ onOpenGlobalCoach }) {
                   <span>• Principiante</span>
                 </div>
                 <button
-                  onClick={() => setSelectedInterviewCategory('hr')}
+                  onClick={() => { setSelectedInterviewCategory('hr'); setFeedback(null); setUserAnswer(''); }}
                   className="w-full py-3 rounded-2xl bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-400 hover:to-cyan-400 text-slate-950 font-bold text-sm transition-all shadow-lg flex items-center justify-center gap-2"
                 >
                   <Play className="w-4 h-4 fill-current" />
@@ -535,7 +492,7 @@ export default function AICareerCoachSuite({ onOpenGlobalCoach }) {
                   </span>
                   <h3 className="text-xl font-bold text-white">Evaluación Psicométrica</h3>
                   <p className="text-xs text-slate-400 mt-2 leading-relaxed">
-                    Descubre tu perfil de personalidad profesional, aptitudes cognitivas y estilo de liderazgo con tests validados.
+                    Ejercicio orientativo para reflexionar sobre situaciones laborales y liderazgo, no un test psicométrico validado.
                   </p>
                 </div>
 
@@ -558,7 +515,7 @@ export default function AICareerCoachSuite({ onOpenGlobalCoach }) {
                       setRestrictedFeatureName('Evaluación Psicométrica & Aptitud');
                       setUpgradeModalOpen(true);
                     } else {
-                      setSelectedInterviewCategory('psychometric');
+                      setSelectedInterviewCategory('psychometric'); setFeedback(null); setUserAnswer('');
                     }
                   }}
                   className="w-full py-3 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold text-sm transition-all shadow-lg flex items-center justify-center gap-2"
@@ -587,7 +544,7 @@ export default function AICareerCoachSuite({ onOpenGlobalCoach }) {
                   </span>
                   <h3 className="text-xl font-bold text-white">Entrevista Técnica</h3>
                   <p className="text-xs text-slate-400 mt-2 leading-relaxed">
-                    Practica coding challenges, preguntas de algoritmos y diseño de sistemas con evaluación técnica instantánea.
+                    Practica preguntas de algoritmos y diseño de sistemas con una guía de autoevaluación.
                   </p>
                 </div>
 
@@ -610,7 +567,7 @@ export default function AICareerCoachSuite({ onOpenGlobalCoach }) {
                       setRestrictedFeatureName('Entrevista Técnica (Coding & System Design)');
                       setUpgradeModalOpen(true);
                     } else {
-                      setSelectedInterviewCategory('technical');
+                      setSelectedInterviewCategory('technical'); setFeedback(null); setUserAnswer('');
                     }
                   }}
                   className="w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-bold text-sm transition-all shadow-lg flex items-center justify-center gap-2"
@@ -632,7 +589,7 @@ export default function AICareerCoachSuite({ onOpenGlobalCoach }) {
                   <h3 className="text-lg font-bold text-white">{interviewDetails[selectedInterviewCategory].title}</h3>
                 </div>
                 <button 
-                  onClick={() => setSelectedInterviewCategory(null)}
+                  onClick={() => { setSelectedInterviewCategory(null); setFeedback(null); setUserAnswer(''); }}
                   className="text-xs text-slate-400 hover:text-white px-3 py-1.5 bg-slate-900 rounded-xl border border-slate-800"
                 >
                   ✕ Cerrar Simulador
@@ -640,7 +597,7 @@ export default function AICareerCoachSuite({ onOpenGlobalCoach }) {
               </div>
 
               <div className="bg-slate-900 p-5 rounded-2xl border border-slate-800 space-y-2">
-                <span className="text-xs text-cyan-400 font-semibold uppercase">Pregunta del Evaluador IA</span>
+                <span className="text-xs text-cyan-400 font-semibold uppercase">Pregunta de práctica</span>
                 <p className="text-white font-semibold text-sm sm:text-base">
                   "{interviewDetails[selectedInterviewCategory].questions[0]}"
                 </p>
@@ -651,7 +608,7 @@ export default function AICareerCoachSuite({ onOpenGlobalCoach }) {
                 <textarea
                   rows={4}
                   value={userAnswer}
-                  onChange={(e) => setUserAnswer(e.target.value)}
+                  onChange={(e) => { setUserAnswer(e.target.value); setFeedback(null); }}
                   placeholder="Escribe tu respuesta detallada como en la entrevista real..."
                   className="w-full p-4 rounded-2xl bg-slate-900 border border-slate-800 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-purple-500"
                 />
@@ -660,11 +617,11 @@ export default function AICareerCoachSuite({ onOpenGlobalCoach }) {
               <div className="flex justify-end">
                 <button
                   onClick={handleEvaluateAnswer}
-                  disabled={isEvaluating}
+                  disabled={!userAnswer.trim()}
                   className="px-6 py-3 rounded-2xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-sm shadow-lg flex items-center gap-2"
                 >
-                  {isEvaluating ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Award className="w-4 h-4" />}
-                  <span>{isEvaluating ? 'Evaluando...' : 'Evaluar Respuesta con IA'}</span>
+                  <Award className="w-4 h-4" />
+                  <span>Ver guía de autoevaluación</span>
                 </button>
               </div>
 
@@ -672,9 +629,9 @@ export default function AICareerCoachSuite({ onOpenGlobalCoach }) {
                 <div className="bg-slate-900 border border-purple-500/30 rounded-2xl p-5 space-y-3 animate-fade-in">
                   <div className="flex items-center justify-between">
                     <h5 className="text-sm font-bold text-white flex items-center gap-2">
-                      <Sparkles className="w-4 h-4 text-purple-400" /> Evaluación de IA
+                      <Sparkles className="w-4 h-4 text-purple-400" /> Guía de autoevaluación
                     </h5>
-                    <div className="text-amber-400 font-bold text-sm">{feedback.starScore} ({feedback.score}/100)</div>
+                    <div className="text-amber-400 font-bold text-sm">Sin calificación IA</div>
                   </div>
                   <p className="text-xs text-emerald-300 bg-emerald-950/40 p-3 rounded-xl border border-emerald-500/20">
                     ✅ {feedback.positives}
@@ -1218,64 +1175,42 @@ export default function AICareerCoachSuite({ onOpenGlobalCoach }) {
             <div>
               <h3 className="text-lg font-bold text-white flex items-center gap-2">
                 <FileText className="w-5 h-5 text-cyan-400" />
-                Análisis de CV con IA
+                Checklist de CV
               </h3>
-              <p className="text-xs text-slate-400">Sube tu CV para recibir feedback detallado y optimizar tu score frente a sistemas ATS.</p>
+              <p className="text-xs text-slate-400">Revisa una lista de comprobaciones para tu CV. No requiere subir archivos; el análisis individual de IA aún no está conectado.</p>
             </div>
             
             <div className="px-3 py-1.5 rounded-xl bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-xs font-semibold flex items-center gap-2 self-start sm:self-auto">
               <TrendingUp className="w-4 h-4 text-cyan-400" />
-              <span>Los CVs optimizados tienen 3x más llamadas de reclutadores</span>
+              <span>Orientación educativa, no puntuación ATS</span>
             </div>
           </div>
 
           <div className="border-2 border-dashed border-slate-700 hover:border-cyan-500/60 rounded-3xl p-8 text-center bg-slate-950/50 transition-all">
-            <input
-              type="file"
-              id="cv-upload"
-              accept=".pdf,.doc,.docx"
-              onChange={handleSimulateCVUpload}
-              className="hidden"
-            />
-            <label htmlFor="cv-upload" className="cursor-pointer flex flex-col items-center gap-3">
+            <div className="flex flex-col items-center gap-3">
               <div className="w-14 h-14 rounded-2xl bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center">
-                <Upload className="w-7 h-7 text-cyan-400" />
+                <FileText className="w-7 h-7 text-cyan-400" />
               </div>
-              <div>
-                <p className="text-white font-bold text-sm">Arrastra tu CV aquí o <span className="text-cyan-400 underline">haz clic para examinar</span></p>
-                <p className="text-xs text-slate-400 mt-1">Formatos soportados: PDF, DOC, DOCX (Máx 5MB)</p>
-              </div>
-              <button 
-                type="button" 
-                onClick={() => analyzeCV('CV_Junior_Fullstack.pdf')}
-                className="mt-2 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-cyan-300 border border-slate-700"
-              >
-                📄 O probar con CV de ejemplo
+              <p className="text-white font-bold text-sm">Tu CV se queda contigo.</p>
+              <button type="button" onClick={analyzeCV}
+                className="mt-2 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-cyan-300 border border-slate-700">
+                Ver checklist de ejemplo
               </button>
-            </label>
+            </div>
           </div>
 
-          {isAnalyzingCV && (
-            <div className="p-8 bg-slate-950 rounded-2xl border border-cyan-500/30 text-center space-y-3">
-              <RefreshCw className="w-8 h-8 text-cyan-400 animate-spin mx-auto" />
-              <h4 className="text-white font-bold">La IA está escaneando tu CV...</h4>
-              <p className="text-xs text-slate-400">Verificando palabras clave, formato ATS y métricas de impacto.</p>
-            </div>
-          )}
-
-          {cvResult && !isAnalyzingCV && (
+          {cvResult && (
             <div className="space-y-6 bg-slate-950 border border-slate-800 rounded-2xl p-6 animate-fade-in">
               <div className="flex flex-col md:flex-row items-center justify-between gap-6 bg-slate-900 p-6 rounded-2xl border border-slate-800">
                 <div className="space-y-1 text-center md:text-left">
-                  <span className="text-xs text-slate-400 font-medium">Archivo analizado</span>
+                  <span className="text-xs text-slate-400 font-medium">Guía general</span>
                   <h4 className="text-lg font-bold text-white">{cvResult.fileName}</h4>
                   <p className="text-xs text-slate-300">{cvResult.summary}</p>
                 </div>
                 
                 <div className="flex items-center gap-4 bg-cyan-950/40 border border-cyan-500/30 px-6 py-4 rounded-2xl text-center shrink-0">
                   <div>
-                    <span className="text-3xl font-extrabold text-cyan-400">{cvResult.atsScore}</span>
-                    <span className="text-xs text-cyan-300 block font-semibold">Score ATS / 100</span>
+                    <span className="text-xs text-cyan-300 block font-semibold">Sin puntuación automatizada</span>
                   </div>
                   <CheckCircle2 className="w-8 h-8 text-cyan-400" />
                 </div>
@@ -1284,7 +1219,7 @@ export default function AICareerCoachSuite({ onOpenGlobalCoach }) {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 space-y-3">
                   <h5 className="text-sm font-bold text-emerald-400 flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4" /> Puntos Fuertes Detectados
+                    <CheckCircle2 className="w-4 h-4" /> Puntos a comprobar
                   </h5>
                   <ul className="space-y-2 text-xs text-slate-300">
                     {cvResult.strengths.map((item, i) => (
@@ -1298,7 +1233,7 @@ export default function AICareerCoachSuite({ onOpenGlobalCoach }) {
 
                 <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 space-y-3">
                   <h5 className="text-sm font-bold text-amber-400 flex items-center gap-2">
-                    <AlertCircle className="w-4 h-4" /> Áreas de Oportunidad
+                    <AlertCircle className="w-4 h-4" /> Siguientes revisiones
                   </h5>
                   <ul className="space-y-2 text-xs text-slate-300">
                     {cvResult.weaknesses.map((item, i) => (
