@@ -5,11 +5,12 @@ import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
 import { makeCoachHandler, digest, getCoachConfig } from '../server/coach/handler.js';
+import { getQuotaConfig, makeQuotaReservation } from '../server/coach/database.js';
 import { createGemini } from '../server/coach/provider.js';
 
 const token='x'.repeat(43);
 const config={ COACH_ENABLED:'true', COACH_INVITE_HASHES:digest(token),
-  COACH_DATABASE_URL:'postgresql://localhost/pilot', GEMINI_API_KEY:'test-only', GEMINI_MODEL:'gemini-test-model' };
+  COACH_SUPABASE_PROJECT_REF:'abcdefghijklmnopqrst', COACH_SUPABASE_URL:'https://abcdefghijklmnopqrst.supabase.co', COACH_SUPABASE_SECRET_KEY:'sb_secret_fixture_only', GEMINI_API_KEY:'test-only', GEMINI_MODEL:'gemini-test-model' };
 const scenario={role:'qa',level:'junior',goal:'interview',consent:true};
 async function listen(server){
   server.listen(0,'127.0.0.1');
@@ -20,7 +21,9 @@ async function close(server){server.closeAllConnections();await new Promise(reso
 const sql=await readFile(new URL('../db/coach/001_quota.sql',import.meta.url),'utf8');
 const success={candidates:[{finishReason:'STOP',content:{parts:[{text:'Practica una prueba Playwright con datos de ejemplo.'}]}}]};
 const pg=new PGlite();
+await pg.exec('CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;');
 await pg.exec(sql);
+await pg.exec(await readFile(new URL('../db/coach/002_quota_rpc.sql',import.meta.url),'utf8'));
 let mode='ok', upstreamCalls=0, last;
 const mock=createServer(async(req,res)=>{
   upstreamCalls++;
@@ -74,9 +77,9 @@ test('API requests over real local HTTP and Postgres engine',async t=>{
     assert.deepEqual(await (await fetch(base+'/api/coach')).json(),{enabled:true});
     assert.equal(getCoachConfig({...config,GEMINI_MODEL:'https://evil.example'}).enabled,false);
     assert.equal(getCoachConfig({...config,COACH_INVITE_HASHES:'bad'}).enabled,false);
-    assert.equal(getCoachConfig({...config,COACH_DATABASE_URL:''}).enabled,false);
+    assert.equal(getCoachConfig({...config,COACH_SUPABASE_URL:''}).enabled,false);
     assert.equal(getCoachConfig({...config,GEMINI_API_KEY:''}).enabled,false);
-    assert.equal(getCoachConfig({...config,COACH_DATABASE_URL:'',COACH_POSTGRES_URL:'postgresql://localhost/test'}).enabled,true);
+    assert.equal(getCoachConfig({...config,COACH_SUPABASE_SECRET_KEY:'sb_publishable_fake'}).enabled,false);
     assert.equal(getCoachConfig({...config,VERCEL_ENV:'production',VERCEL_GIT_COMMIT_REF:'feat/coach-private-pilot'}).enabled,false);
     assert.equal(getCoachConfig({...config,VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'main'}).enabled,false);
     assert.equal(getCoachConfig({...config,VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'feat/coach-private-pilot'}).enabled,true);
@@ -155,5 +158,37 @@ test('API requests over real local HTTP and Postgres engine',async t=>{
       assert.equal((await pg.query('SELECT used FROM coach_global_day')).rows[0].used,1);
     });
   }
+});
+test('RPC privileges: only service_role can execute, no table access',async()=>{
+  const row=(await pg.query(`SELECT
+    has_function_privilege('anon','public.coach_reserve(text)','EXECUTE') AS anon_ok,
+    has_function_privilege('authenticated','public.coach_reserve(text)','EXECUTE') AS auth_ok,
+    has_function_privilege('service_role','public.coach_reserve(text)','EXECUTE') AS svc_ok,
+    has_table_privilege('service_role','public.coach_global_day','SELECT') AS svc_table`)).rows[0];
+  assert.deepEqual(row,{anon_ok:false,auth_ok:false,svc_ok:true,svc_table:false});
+  await clear();
+  await pg.exec('SET ROLE service_role');
+  try { assert.equal((await pg.query('SELECT public.coach_reserve($1) AS ok',[digest('service-role test')])).rows[0].ok,true); }
+  finally { await pg.exec('RESET ROLE'); }
+});
+test('HTTPS RPC uses exact isolated host, secret only in header, strict boolean and fails closed',async()=>{
+  let seen; const logs=[];
+  const reserve=makeQuotaReservation({env:config,fetchImpl:async(url,options)=>{
+    seen={url,options}; return Response.json(true);
+  },report:(...args)=>logs.push(args)});
+  assert.equal(await reserve(digest('rpc fixture')),true);
+  assert.equal(seen.url,'https://abcdefghijklmnopqrst.supabase.co/rest/v1/rpc/coach_reserve');
+  assert.equal(seen.options.headers.apikey,'sb_secret_fixture_only');
+  assert.equal(seen.options.headers.Authorization,undefined);
+  assert.deepEqual(JSON.parse(seen.options.body),{p_hash:digest('rpc fixture')});
+  assert.equal(seen.options.redirect,'error');
+  assert.equal(getQuotaConfig({...config,COACH_SUPABASE_URL:'https://evil.example'}),null);
+  assert.equal(getQuotaConfig({...config,COACH_SUPABASE_URL:'https://otherproject.supabase.co'}),null);
+  for(const resp of [()=>Response.json(false),()=>Response.json({allowed:true}),()=>new Response('SECRET', {status:403})]){
+      const op=makeQuotaReservation({env:config,fetchImpl:async()=>resp(),report:(...args)=>logs.push(args)});
+      if((await resp().clone().text())==='false')assert.equal(await op(digest('rpc fixture')),false);
+      else await assert.rejects(()=>op(digest('rpc fixture')),/quota unavailable/);
+  }
+  assert.doesNotMatch(JSON.stringify(logs),/SECRET|sb_secret_fixture_only/);
 });
 test.after(async()=>{await close(server);await close(mock);await pg.close();});
