@@ -24,3 +24,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Secrets / hosting state
+.env.*
+!.env.example
+.vercel/

@@ -1,0 +1,73 @@
+openapi: 3.0.3
+info:
+  title: Hackea tu Futuro - Private Coach Pilot
+  version: 1.0.0
+  description: Private adult pilot, fictional choices only; no personally identifying input.
+paths:
+  /api/coach:
+    get:
+      summary: Report configuration (not upstream health)
+      responses:
+        '200':
+          description: Configuration state
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled]
+                additionalProperties: false
+                properties:
+                  enabled: {type: boolean}
+    post:
+      summary: Generate one practice exercise using the configured AI model
+      security:
+        - Invite: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role, level, goal, consent]
+              additionalProperties: false
+              properties:
+                role: {type: string, enum: [frontend, backend, fullstack, qa, data]}
+                level: {type: string, enum: [student, graduate, junior]}
+                goal: {type: string, enum: [cv, portfolio, interview, plan]}
+                consent: {type: boolean, enum: [true]}
+      responses:
+        '200':
+          description: Real provider generated output
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [response, source]
+                additionalProperties: false
+                properties:
+                  response: {type: string, minLength: 1}
+                  source: {type: string, enum: [ai]}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '413': {$ref: '#/components/responses/Error'}
+        '415': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+components:
+  securitySchemes:
+    Invite:
+      type: http
+      scheme: bearer
+      bearerFormat: Random 256-bit base64url pilot invite
+  responses:
+    Error:
+      description: Failure; no AI answer
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            additionalProperties: false
+            properties:
+              error: {type: string}
