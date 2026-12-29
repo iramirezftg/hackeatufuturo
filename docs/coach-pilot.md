@@ -24,3 +24,5 @@ El piloto genera orientación en español (ruta de 7 días, ejercicio de CV, pro
 `npm run test:coach`: motor PostgreSQL local embebido, endpoint HTTP y proveedor HTTP de prueba; no usan API real ni facturación. `npm run build` comprueba el frontend. Ejecutar sobre deploy de preview antes de activar. La ausencia de credenciales hace que el endpoint esté cerrado.
 
 El contrato también está en `docs/coach-openapi.yaml`; se puede importar a Postman. Para comprobar UI: `npx playwright install chromium` y `npm run test:coach:ui` (o `CHROMIUM_PATH=/ruta/chromium` para un binario instalado).
+
+Para la integración Supabase Free de Vercel, nombrar la conexión COACH, solo Preview. El servidor acepta COACH_POSTGRES_URL, fuerza TLS verify-full y limita la activación a la rama feat/coach-private-pilot. La migración activa RLS y revoca accesos de roles API Supabase al contador; la conexión SQL de servidor conserva sus permisos.

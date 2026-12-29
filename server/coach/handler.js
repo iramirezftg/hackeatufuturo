@@ -12,8 +12,8 @@ export function getCoachConfig(env=process.env) {
   const hashes=(env.COACH_INVITE_HASHES||'').split(',').map(s=>s.trim()).filter(Boolean);
   const model=env.GEMINI_MODEL||'';
   return {
-    enabled:env.COACH_ENABLED==='true' && hashes.length>0 && hashes.length<=20
-      && hashes.every(h=>/^[a-f0-9]{64}$/.test(h)) && Boolean(env.COACH_DATABASE_URL)
+    enabled:env.COACH_ENABLED==='true' && (!env.VERCEL_ENV || (env.VERCEL_ENV==='preview' && env.VERCEL_GIT_COMMIT_REF==='feat/coach-private-pilot')) && hashes.length>0 && hashes.length<=20
+      && hashes.every(h=>/^[a-f0-9]{64}$/.test(h)) && Boolean(env.COACH_DATABASE_URL || env.COACH_POSTGRES_URL)
       && Boolean(env.GEMINI_API_KEY) && /^gemini-[a-z0-9][a-z0-9.-]{1,72}$/.test(model),
     hashes,
     model, apiKey:env.GEMINI_API_KEY

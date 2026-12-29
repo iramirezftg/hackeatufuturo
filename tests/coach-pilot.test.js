@@ -76,6 +76,10 @@ test('API requests over real local HTTP and Postgres engine',async t=>{
     assert.equal(getCoachConfig({...config,COACH_INVITE_HASHES:'bad'}).enabled,false);
     assert.equal(getCoachConfig({...config,COACH_DATABASE_URL:''}).enabled,false);
     assert.equal(getCoachConfig({...config,GEMINI_API_KEY:''}).enabled,false);
+    assert.equal(getCoachConfig({...config,COACH_DATABASE_URL:'',COACH_POSTGRES_URL:'postgresql://localhost/test'}).enabled,true);
+    assert.equal(getCoachConfig({...config,VERCEL_ENV:'production',VERCEL_GIT_COMMIT_REF:'feat/coach-private-pilot'}).enabled,false);
+    assert.equal(getCoachConfig({...config,VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'main'}).enabled,false);
+    assert.equal(getCoachConfig({...config,VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'feat/coach-private-pilot'}).enabled,true);
   });
   await t.test('401 missing, incorrect and malformed invite do not reserve',async()=>{
     for(const code of ['', 'y'.repeat(43), 'xyz'])assert.equal((await call(scenario,code)).status,401);

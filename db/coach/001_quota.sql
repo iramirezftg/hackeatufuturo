@@ -37,5 +37,20 @@ BEGIN
   RETURN true;
 END;
 $$;
+ALTER TABLE coach_global_day ENABLE ROW LEVEL SECURITY;
+ALTER TABLE coach_global_month ENABLE ROW LEVEL SECURITY;
+ALTER TABLE coach_invite_day ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE coach_global_day, coach_global_month, coach_invite_day FROM PUBLIC;
 REVOKE ALL ON FUNCTION coach_reserve(text) FROM PUBLIC;
+DO $$
+DECLARE role_name text;
+BEGIN
+  FOREACH role_name IN ARRAY ARRAY['anon','authenticated','service_role'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname=role_name) THEN
+      EXECUTE format('REVOKE ALL ON TABLE public.coach_global_day, public.coach_global_month, public.coach_invite_day FROM %I', role_name);
+      EXECUTE format('REVOKE ALL ON FUNCTION public.coach_reserve(text) FROM %I', role_name);
+    END IF;
+  END LOOP;
+END;
+$$;
 COMMIT;
