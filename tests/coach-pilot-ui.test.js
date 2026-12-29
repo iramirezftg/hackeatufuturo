@@ -9,7 +9,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { makeCoachHandler, digest } from '../server/coach/handler.js';
 import { createGemini } from '../server/coach/provider.js';
 const token='t'.repeat(43);
-const env={COACH_ENABLED:'true',COACH_INVITE_HASHES:digest(token),COACH_DATABASE_URL:'postgresql://localhost/pilot',GEMINI_API_KEY:'synthetic',GEMINI_MODEL:'gemini-test'};
+const env={COACH_ENABLED:'true',COACH_INVITE_HASHES:digest(token),COACH_SUPABASE_PROJECT_REF:'abcdefghijklmnopqrst',COACH_SUPABASE_URL:'https://abcdefghijklmnopqrst.supabase.co',COACH_SUPABASE_SECRET_KEY:'sb_secret_fixture',GEMINI_API_KEY:'synthetic',GEMINI_MODEL:'gemini-test'};
 const db=new PGlite();
 await db.exec(await readFile(new URL('../db/coach/001_quota.sql',import.meta.url),'utf8'));
 let failure=false;

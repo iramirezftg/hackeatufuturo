@@ -1,0 +1,71 @@
+openapi: 3.1.0
+info:
+  title: Hackea tu Futuro Student Portal Beta
+  version: 0.1.0
+paths:
+  /api/portal:
+    get:
+      summary: Return the isolated, publishable configuration only when the private preview is enabled
+      responses:
+        '200':
+          description: Configured or closed
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [enabled]
+                    properties:
+                      enabled: {const: false}
+                    additionalProperties: false
+                  - type: object
+                    required: [enabled, url, publishableKey]
+                    properties:
+                      enabled: {const: true}
+                      url: {type: string, format: uri}
+                      publishableKey: {type: string}
+                    additionalProperties: false
+  /api/student-coach:
+    post:
+      summary: Generate a fictional career scenario for an enrolled adult
+      security: [{studentJwt: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [role, level, goal, consent]
+              properties:
+                role: {enum: [frontend, backend, fullstack, qa, data]}
+                level: {enum: [student, graduate, junior]}
+                goal: {enum: [cv, portfolio, interview, plan]}
+                consent: {const: true}
+      responses:
+        '200':
+          description: Actual provider response
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [response, source]
+                properties:
+                  response: {type: string}
+                  source: {const: ai}
+                additionalProperties: false
+        '400': {description: Invalid scenario or consent}
+        '401': {description: Invalid or unconfirmed authentication}
+        '403': {description: No active adult enrollment}
+        '405': {description: Method not allowed}
+        '413': {description: Body over 2 KiB}
+        '415': {description: Non-JSON input}
+        '422': {description: Provider safety block}
+        '429': {description: Local or provider quota}
+        '503': {description: Portal or provider unavailable; no synthetic answer}
+components:
+  securitySchemes:
+    studentJwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

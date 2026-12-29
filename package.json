@@ -10,12 +10,15 @@
     "build": "vite build",
     "preview": "vite preview",
     "test:coach": "node --test tests/coach-pilot.test.js tests/coach-chat.test.js",
-    "test:coach:ui": "npm run build && node --test tests/coach-pilot-ui.test.js"
+    "test:coach:ui": "npm run build && node --test tests/coach-pilot-ui.test.js",
+    "test:portal": "node --test tests/student-portal.test.js",
+    "test:portal:ui": "npm run build && node --test tests/student-portal-ui.test.js"
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.1",
     "@monaco-editor/react": "^4.7.0",
     "@prisma/client": "^5.22.0",
+    "@supabase/supabase-js": "^2.121.0",
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
