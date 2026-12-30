@@ -1,0 +1,39 @@
+openapi: 3.1.0
+info: {title: Hackea tu Futuro manual enrollment, version: 1.0.0}
+paths:
+  /api/transfer/config:
+    get:
+      responses: {'200': {description: Public availability and sign-in config. No private credentials.}}
+  /api/transfer/legal:
+    get:
+      responses: {'200': {description: Current notice and terms, before OAuth.}}
+  /api/transfer/account:
+    get:
+      security: [{bearer: []}]
+      responses: {'200': {description: Own enrollment and progress. Curriculum only when paid.}}
+    post:
+      security: [{bearer: []}]
+      description: Register authenticated verified Google identity, age declaration and versioned legal acceptance.
+      responses: {'200': {description: Own account}, '400': {description: Invalid acceptance}}
+  /api/transfer/order:
+    post:
+      security: [{bearer: []}]
+      description: Create or reuse pending request for the fixed MXN 299 package; never confirm payment.
+      responses: {'200': {description: Own order reference and payment instructions}, '403': {description: No accepted registration}}
+  /api/transfer/progress:
+    post:
+      security: [{bearer: []}]
+      responses: {'200': {description: Saved own lesson}, '403': {description: No active paid entitlement}}
+  /api/transfer/admin/orders:
+    get:
+      security: [{bearer: []}]
+      description: Owner UUID only. Limited recent order metadata or exact reference; no student emails or bank data.
+      responses: {'200': {description: Orders}, '403': {description: Not owner}}
+  /api/transfer/admin/review:
+    post:
+      security: [{bearer: []}]
+      description: Owner UUID only. Verify received amount and transaction reference manually, or mark refunded. Replay-resistant audit.
+      responses: {'200': {description: Reviewed order}, '400': {description: Invalid review}, '403': {description: Not owner}, '409': {description: No matching pending order or duplicate payment reference}}
+components:
+  securitySchemes:
+    bearer: {type: http, scheme: bearer, bearerFormat: JWT}
