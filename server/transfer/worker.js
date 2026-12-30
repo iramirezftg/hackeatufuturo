@@ -34,10 +34,10 @@ function dependencies(c,fetchImpl){
  return {db,rpc,verify};
 }
 async function account(d,c,u){
- const members=await d.db('htf_transfer_members?select=terms_version,adult_confirmed&user_id=eq.'+u),m=members[0];
+ const members=await d.db('htf_transfer_members?select=terms_version,adult_confirmed&user_id=eq.'+u+'&mode=eq.'+c.mode),m=members[0];
  const rows=await d.db(`htf_transfer_orders?select=order_id,state,access_until&user_id=eq.${u}&mode=eq.${c.mode}`),o=rows[0];
  const enrolled=m?.terms_version===c.terms&&m?.adult_confirmed===true,expired=o?.state==='paid'&&o.access_until&&Date.parse(o.access_until)<=Date.now(),state=expired?'expired':o?.state||'none',paid=enrolled&&state==='paid';
- const progress=paid?await d.db('htf_transfer_progress?select=lesson_id,completed&user_id=eq.'+u):[];
+ const progress=paid?await d.db('htf_transfer_progress?select=lesson_id,completed&user_id=eq.'+u+'&mode=eq.'+c.mode):[];
  return {isOwner:u===c.owner,enrolled,state,paid,orderId:o?.order_id||null,accessUntil:o?.access_until||null,progress,...(paid?{curriculum}:{})};
 }
 export function makeTransferWorker(fetchImpl=fetch){return {async fetch(req,env){
@@ -57,8 +57,8 @@ export function makeTransferWorker(fetchImpl=fetch){return {async fetch(req,env)
   if(route==='account'&&req.method==='POST'){
    let b;try{b=await body(req);}catch{return err('Solicitud inválida.',400);}
    if(b?.adult!==true||b?.accepted!==true||b?.terms!==c.terms)return err('Confirma tu mayoría de edad y acepta el aviso y condiciones.',400);
-   const previous=await d.db('htf_transfer_members?select=terms_version&user_id=eq.'+u);
-   if(previous[0]?.terms_version!==c.terms)await d.db('htf_transfer_members?on_conflict=user_id','POST',{user_id:u,terms_version:c.terms,adult_confirmed:true,accepted_at:new Date().toISOString()});
+   const previous=await d.db('htf_transfer_members?select=terms_version&user_id=eq.'+u+'&mode=eq.'+c.mode);
+   if(previous[0]?.terms_version!==c.terms)await d.db('htf_transfer_members?on_conflict=user_id,mode','POST',{user_id:u,mode:c.mode,terms_version:c.terms,adult_confirmed:true,accepted_at:new Date().toISOString()});
    return json(await account(d,c,u));
   }
   if(route==='order'&&req.method==='POST'){
