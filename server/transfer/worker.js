@@ -1,16 +1,19 @@
 import {curriculum,lessonIds} from '../../src/portal/curriculum.js';
 const PRICE=29900,CURRENCY='mxn';
+const SHARED_HTF='lezogdclqfolggqtqwqe',UNRELATED_GENERA='ardnmwfitxvbzrbxsmim',BOOTSTRAP_OWNER='00000000-0000-0000-0000-000000000000';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const json=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'}}),err=(error,status)=>json({error},status);
 function config(env){
  const mode=env.TRANSFER_MODE,ref=env.TRANSFER_SUPABASE_PROJECT_REF||'',url=env.TRANSFER_SUPABASE_URL||'',origin=env.TRANSFER_ORIGIN||'',owner=env.TRANSFER_OWNER_ID||'';
+ const bootstrap=mode==='test'&&env.TRANSFER_BOOTSTRAP_TEST_ONLY==='true'&&!owner;
  const allowed=(env.TRANSFER_TEST_EMAILS||'').split(',').map(s=>s.trim().toLowerCase()).filter(Boolean);
  const terms=env.TRANSFER_TERMS_VERSION||'',duration=Number(env.TRANSFER_ACCESS_MONTHS),support=String(env.TRANSFER_SUPPORT_EMAIL||''),whatsapp=String(env.TRANSFER_WHATSAPP||''),name=String(env.TRANSFER_OWNER_NAME||''),address=String(env.TRANSFER_OWNER_ADDRESS||'');
- if(env.TRANSFER_ENABLED!=='true'||!['test','live'].includes(mode)||!/^https:\/\/[a-z0-9.-]+(?::[0-9]+)?$/.test(origin)||!/^[a-z0-9]{20}$/.test(ref)||ref==='lezogdclqfolggqtqwqe'||url!==`https://${ref}.supabase.co`||!env.TRANSFER_SUPABASE_PUBLISHABLE_KEY?.startsWith('sb_publishable_')||!env.TRANSFER_SUPABASE_SECRET_KEY?.startsWith('sb_secret_')||!UUID.test(owner)||!/^202[0-9]-[a-z0-9-]{1,50}$/.test(terms)||![0,12].includes(duration)||!EMAIL.test(support)||!/^52\d{10}$/.test(whatsapp)||name.length<3||name.length>150||address.length<10||address.length>400)return null;
+ if(env.TRANSFER_ENABLED!=='true'||!['test','live'].includes(mode)||!/^https:\/\/[a-z0-9.-]+(?::[0-9]+)?$/.test(origin)||!/^[a-z0-9]{20}$/.test(ref)||ref===UNRELATED_GENERA||(ref===SHARED_HTF?(env.TRANSFER_USE_EXISTING_HTF!=='true'):env.TRANSFER_USE_EXISTING_HTF==='true')||url!==`https://${ref}.supabase.co`||!env.TRANSFER_SUPABASE_PUBLISHABLE_KEY?.startsWith('sb_publishable_')||!env.TRANSFER_SUPABASE_SECRET_KEY?.startsWith('sb_secret_')||(!bootstrap&&(!UUID.test(owner)||owner===BOOTSTRAP_OWNER))||!/^202[0-9]-[a-z0-9-]{1,50}$/.test(terms)||![0,12].includes(duration)||!EMAIL.test(support)||!/^52\d{10}$/.test(whatsapp)||name.length<3||name.length>150||address.length<10||address.length>400)return null;
+ if(env.TRANSFER_BOOTSTRAP_TEST_ONLY==='true'&&(!bootstrap||allowed.length!==1))return null;
  if(mode==='test'&&(!allowed.length||allowed.some(e=>!EMAIL.test(e))||allowed.length>10))return null;
  if(mode==='live'&&(env.TRANSFER_PUBLIC_APPROVED!=='true'||env.TRANSFER_LEGAL_APPROVED_VERSION!==terms||!env.TRANSFER_VERIFIED_STAGING_RELEASE||env.TRANSFER_VERIFIED_STAGING_RELEASE.length<7))return null;
- return {mode,ref,url,origin,owner,allowed,terms,duration,support,whatsapp,name,address,publishableKey:env.TRANSFER_SUPABASE_PUBLISHABLE_KEY,dbKey:env.TRANSFER_SUPABASE_SECRET_KEY};
+ return {mode,ref,url,origin,owner:bootstrap?BOOTSTRAP_OWNER:owner,bootstrap,allowed,terms,duration,support,whatsapp,name,address,publishableKey:env.TRANSFER_SUPABASE_PUBLISHABLE_KEY,dbKey:env.TRANSFER_SUPABASE_SECRET_KEY};
 }
 function legal(c){
  const duration=c.duration===12?'12 meses desde la activación':'Sin fecha de vencimiento predefinida mientras el servicio esté disponible';
@@ -48,6 +51,7 @@ export function makeTransferWorker(fetchImpl=fetch){return {async fetch(req,env)
  if(route==='config'&&req.method==='GET')return json(c&&url.origin===c.origin?{enabled:true,mode:c.mode,url:c.url,publishableKey:c.publishableKey,price:PRICE,currency:CURRENCY,terms:c.terms,whatsapp:c.whatsapp,support:c.support,duration:c.duration}:{enabled:false});
  if(!c||url.origin!==c.origin)return err('El portal aún no está habilitado.',503);
  if(route==='legal'&&req.method==='GET')return json(legal(c));
+ if(c.bootstrap&&(req.method!=='GET'||route.startsWith('admin/')))return err('Registro de prueba aún no disponible.',503);
  if(!['GET','POST'].includes(req.method))return err('Método no permitido.',405);
  if(req.method==='POST'&&req.headers.get('origin')!==c.origin)return err('Origen no permitido.',403);
  const d=dependencies(c,fetchImpl);
